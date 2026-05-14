@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SQL BI Assistant</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">SQL</div>
+          <div>
+            <h1>看板需求工作台</h1>
+            <p>业务配置交叉表，分析师审核 SQL</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <select class="dashboard-select" id="dashboardSelect" title="当前看板"></select>
+          <button class="ghost-button" id="newDashboardBtn">新建看板</button>
+          <button class="ghost-button danger-ghost-button" id="deleteDashboardBtn">删除看板</button>
+          <span class="knowledge-chip" id="knowledgeStatus">知识库加载中</span>
+          <button class="ghost-button" id="saveDraftBtn">保存草稿</button>
+          <button class="ghost-button" id="exportBtn">导出</button>
+          <div class="status-pill" id="apiStatus">检查 API...</div>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="workflow-strip" aria-label="看板需求流程">
+          <div class="workflow-copy">
+            <span class="panel-kicker">Request Flow</span>
+            <strong>把模糊需求变成可审核的 SQL 草稿</strong>
+          </div>
+          <ol class="workflow-steps">
+            <li><span>1</span><strong>维护底表</strong><small>表、字段、关联</small></li>
+            <li><span>2</span><strong>拖拽配置</strong><small>维度、指标、条件、筛选器、聚合条件</small></li>
+            <li><span>3</span><strong>交叉表确认</strong><small>业务先看结构</small></li>
+            <li><span>4</span><strong>审核 SQL</strong><small>分析师运行落库</small></li>
+          </ol>
+        </section>
+
+        <aside class="panel schema-panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-kicker">Data Contract</span>
+              <h2>数据资产</h2>
+              <p>底表字段、样例画像和多表关联</p>
+            </div>
+            <button class="secondary-button compact-button" id="clearModelBtn">清空</button>
+          </div>
+
+          <div class="panel-scroll">
+            <section class="schema-import">
+              <div class="section-title">1. 导入字段逻辑</div>
+              <input id="importTableName" class="text-input" placeholder="CSV 或字段清单对应的表名">
+              <textarea id="schemaText" class="textarea-input" rows="6" placeholder="可以直接粘贴任意格式：表名、字段清单、字段说明、DDL、CSV 表头，AI 会尽量解析"></textarea>
+              <input id="schemaFile" class="file-input" type="file" accept=".sql,.txt,.ddl,.csv">
+              <div class="schema-tools">
+                <button class="secondary-button" id="chooseSchemaFileBtn">上传解析</button>
+                <button class="primary-button" id="parseSchemaTextBtn">AI 解析</button>
+              </div>
+              <div class="saved-logic-library">
+                <div class="block-library-header compact-library-header">
+                  <span>已保存字段逻辑</span>
+                  <button class="text-button" id="refreshSavedLogicBtn">刷新</button>
+                </div>
+                <input id="savedLogicSearch" class="text-input" placeholder="搜索表名、字段名、中文描述">
+                <select id="savedLogicSelect" class="select-input saved-logic-select" size="5"></select>
+                <div class="schema-tools saved-logic-tools">
+                  <button class="secondary-button" id="fillSavedLogicBtn">填入导入框</button>
+                  <button class="primary-button" id="applySavedLogicBtn">载入当前看板</button>
+                </div>
+                <div class="saved-logic-preview" id="savedLogicPreview">正在读取已保存的字段逻辑。</div>
+              </div>
+            </section>
+
+            <section class="sample-profiler">
+              <div class="block-library-header">
+                <span>2. 字段取样 / 画像</span>
+                <button class="text-button" id="skipSampleProfileBtn">跳过并保存</button>
+              </div>
+              <label class="field-label" for="sampleProfileTableSelect">取样表</label>
+              <select id="sampleProfileTableSelect" class="select-input"></select>
+              <textarea id="sampleSqlOutput" class="textarea-input sample-sql-output" rows="7" readonly placeholder="导入表结构后自动生成少量取数 SQL"></textarea>
+              <div class="schema-tools sample-tools">
+                <button class="secondary-button" id="copySampleSqlBtn">复制取样 SQL</button>
+                <button class="secondary-button" id="refreshSampleSqlBtn">刷新 SQL</button>
+              </div>
+              <textarea id="sampleDataInput" class="textarea-input" rows="6" placeholder="把数据库平台跑出的少量结果贴在这里，支持制表符、CSV、带表头文本或 JSON 数组"></textarea>
+              <button class="primary-button full-width sample-save-button" id="analyzeSampleBtn">识别格式并保存知识库</button>
+              <div class="sample-profile-result" id="sampleProfileResult">可以先复制取样 SQL 去平台跑；也可以跳过体检，只保存字段逻辑。</div>
+            </section>
+
+            <section class="table-section">
+              <div class="block-library-header">
+                <span>3. 已解析表</span>
+                <button class="text-button" id="addTableBtn">+ 手动加表</button>
+              </div>
+              <label class="field-label" for="primaryTableSelect">主表</label>
+              <select id="primaryTableSelect" class="select-input"></select>
+              <div class="table-list" id="tableList"></div>
+            </section>
+
+            <section class="join-section">
+              <div class="block-library-header">
+                <span>4. 多表关联</span>
+                <div class="mini-actions">
+                  <button class="text-button" id="inferJoinsBtn">推断</button>
+                  <button class="text-button" id="addJoinBtn">+ 关联</button>
+                </div>
+              </div>
+              <div class="join-list" id="joinList"></div>
+            </section>
+          </div>
+        </aside>
+
+        <section class="board">
+          <div class="board-header">
+            <div>
+              <span class="panel-kicker">Dashboard Canvas</span>
+              <h2>需求画布</h2>
+              <p>先拆需求，再校正字段，最后审核 SQL</p>
+            </div>
+            <div class="board-actions">
+              <label class="dialect-control" for="sqlDialectSelect">
+                <span>SQL 版本</span>
+                <select id="sqlDialectSelect" class="mini-select">
+                  <option value="adb">ADB</option>
+                  <option value="doris">Doris</option>
+                </select>
+              </label>
+              <button class="secondary-button" id="aiSqlBtn">AI 协同 SQL</button>
+              <button class="primary-button" id="copySqlBtn">复制 SQL</button>
+            </div>
+          </div>
+
+          <section class="requirement-workflow" aria-label="需求拆解工作流">
+            <div class="requirement-head">
+              <div>
+                <span class="panel-kicker">Requirement Parser</span>
+              <strong>AI 需求分析与校正</strong>
+              </div>
+              <div class="requirement-actions">
+                <button class="secondary-button compact-button" id="clearRequirementBtn">清空</button>
+                <button class="primary-button compact-button" id="parseRequirementBtn">AI 拆解需求</button>
+              </div>
+            </div>
+            <textarea id="requirementInput" class="requirement-input" rows="3" placeholder="粘贴提需方原始描述，例如：想看不同商品在日期区间内的曝光、点击、点击率，支持商品、活动、渠道做筛选，并只保留点击大于 100 的结果"></textarea>
+            <div class="requirement-result" id="requirementResult">
+              <span>输入需求后，AI 会结合当前底表、字段说明、字段画像和多表关联，拆成标题、分析粒度、维度、指标、条件、筛选器、聚合条件和待确认问题。</span>
+            </div>
+            <div class="requirement-apply-row">
+              <button class="secondary-button" id="applyRequirementBtn" disabled>应用拆解到字段架</button>
+            </div>
+          </section>
+
+          <div class="shelf-band-title">
+            <span>字段架配置</span>
+            <small>维度 / 指标 / 条件 / 筛选器 / 聚合条件</small>
+          </div>
+          <div class="shelves">
+            <section class="shelf" data-zone="dimensions">
+              <div class="shelf-title">
+                <span>维度</span>
+                <small>GROUP BY</small>
+              </div>
+              <div class="drop-zone" id="dimensionsZone"></div>
+            </section>
+
+            <section class="shelf" data-zone="metrics">
+              <div class="shelf-title">
+                <span>指标</span>
+                <small>SELECT</small>
+              </div>
+              <div class="drop-zone" id="metricsZone"></div>
+            </section>
+
+            <section class="shelf" data-zone="filters">
+              <div class="shelf-title">
+                <span>条件</span>
+                <small>固定 WHERE</small>
+              </div>
+              <div class="drop-zone" id="filtersZone"></div>
+            </section>
+
+            <section class="shelf" data-zone="parameters">
+              <div class="shelf-title">
+                <span>筛选器</span>
+                <small>$val{}</small>
+              </div>
+              <div class="drop-zone" id="parametersZone"></div>
+            </section>
+
+            <section class="shelf" data-zone="postFilters">
+              <div class="shelf-title">
+                <span>聚合条件</span>
+                <small>HAVING</small>
+              </div>
+              <div class="drop-zone" id="postFiltersZone"></div>
+            </section>
+          </div>
+
+          <section class="dashboard-preview" aria-label="模拟看板">
+            <div class="preview-header">
+            <div>
+              <span class="eyebrow">交叉表预览</span>
+              <h3 id="previewTitle">未命名分析看板</h3>
+            </div>
+          </div>
+          <div class="preview-canvas" id="dashboardPreview"></div>
+        </section>
+
+          <div class="sql-panel">
+            <div class="sql-toolbar">
+              <span>SQL 预览</span>
+              <div class="sql-toolbar-actions">
+                <button class="sql-review-button" id="sqlReviewBtn">SQL 自检</button>
+                <span id="sqlMeta">0 个字段</span>
+              </div>
+            </div>
+            <div class="sql-review-result" id="sqlReviewResult" hidden></div>
+            <pre id="sqlOutput"></pre>
+          </div>
+        </section>
+
+        <aside class="panel blocks-panel">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="blocks">字段块</button>
+            <button class="tab" data-tab="ai">AI 口径</button>
+          </div>
+
+          <section class="tab-page active" id="blocksPage">
+            <div class="quick-create">
+              <label class="field-label" for="naturalInput">口语化新增</label>
+              <textarea id="naturalInput" class="textarea-input" rows="3" placeholder="例如：支付成功 GMV，排除退款，按支付时间统计"></textarea>
+              <button class="primary-button full-width" id="parseMetricBtn">生成拖拽块</button>
+            </div>
+
+            <div class="manual-create">
+              <div class="section-title">手动新增</div>
+              <input id="blockNameInput" class="text-input" placeholder="块名称">
+              <input id="blockExpressionInput" class="text-input" placeholder="字段或公式，如 t1.amount">
+              <div class="inline-grid">
+                <select id="blockTypeInput" class="select-input">
+                  <option value="metric">指标</option>
+                  <option value="dimension">维度</option>
+                  <option value="filter">条件</option>
+                  <option value="calculation">计算字段</option>
+                </select>
+                <select id="blockAggInput" class="select-input">
+                  <option value="sum">sum</option>
+                  <option value="count_distinct">count distinct</option>
+                  <option value="count">count</option>
+                  <option value="avg">avg</option>
+                  <option value="min">min</option>
+                  <option value="max">max</option>
+                  <option value="none">none</option>
+                </select>
+              </div>
+              <button class="secondary-button full-width" id="addManualBlockBtn">+ 添加块</button>
+            </div>
+
+            <div class="block-library-header field-library-header">
+              <div>
+                <span>可拖拽字段</span>
+                <small id="blockCount">0 个字段</small>
+              </div>
+              <button class="text-button" id="clearBlocksBtn">清空自定义</button>
+            </div>
+            <div class="block-library-tools">
+              <input id="blockSearchInput" class="text-input" placeholder="搜索字段名、表名、字段说明、公式">
+              <select id="blockTableFilter" class="select-input"></select>
+            </div>
+            <div class="block-list" id="blockList"></div>
+          </section>
+
+          <section class="tab-page" id="aiPage">
+            <div class="selected-block" id="selectedBlockPanel">
+              <span class="muted">选中一个字段块后，可以围绕它提问。</span>
+            </div>
+            <div class="chat-log" id="chatLog"></div>
+            <div class="chat-input-row">
+              <textarea id="chatInput" class="textarea-input" rows="2" placeholder="例如：新增一个指标叫付费率，计算方法是 pay_user_cnt / active_user_cnt，并放到指标"></textarea>
+              <button class="primary-button" id="askAiBtn">发送</button>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <template id="blockTemplate">
+      <article class="field-block" draggable="true">
+        <div class="block-main">
+          <span class="block-name"></span>
+          <span class="block-type"></span>
+        </div>
+        <div class="block-expression"></div>
+      </article>
+    </template>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
